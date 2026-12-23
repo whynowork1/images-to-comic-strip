@@ -6,7 +6,7 @@ Here is Claude's README:
 
 View numbered images as one long continuous strip.
 
-**Open it:** https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/
+**Open it:** https://whynowork1.github.io/images-to-comic-strip/
 
 ## How to use
 
