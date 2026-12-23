@@ -1,6 +1,8 @@
 This was coded by Claude. I know nothing about coding, but I wanted this to be made.
 Feel free to do anything with this, I don't believe that prompting AI makes it your intellectual property lol
 
+By the way, this has the ability to read subfolders. So, if you have a main folder with 100 subfolders that are all full of just images, it will open every single one of them. I don't know the upper limit of this, but it works with at least 10,000 images at once.
+
 Here is Claude's README:
 # Image strip viewer
 
