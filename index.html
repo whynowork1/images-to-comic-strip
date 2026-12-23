@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Image strip viewer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#e9edf0;--bar:#fff;--ink:#17232b;--line:#c5cfd6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12191e;--bar:#1c262d;--ink:#e4ecf0;--line:#35444e}}
+:root[data-theme=dark]{--bg:#12191e;--bar:#1c262d;--ink:#e4ecf0;--line:#35444e}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 16px;background:var(--bar);border-bottom:1px solid var(--line)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer}
+#strip{margin:0 auto;width:min(100%,800px)}
+#strip img{display:block;width:100%;height:auto;min-height:40px}
+#msg{padding:40px 16px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<button id="bf">Open folder</button>
+<button id="bi">Open images</button>
+<label>Width <input id="w" type="range" min="300" max="1600" step="20" value="800"></label>
+<span id="count" aria-live="polite"></span>
+<input id="folder" type="file" webkitdirectory multiple hidden>
+<input id="files" type="file" accept="image/*" multiple hidden>
+</header>
+<p id="msg">Open a folder or select your images. They stay on your device and appear in number order.</p>
+<main id="strip"></main>
+<script>
+const $=id=>document.getElementById(id);
+let urls=[],run=0;
+const types={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp'};
+const order=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+const path=f=>f.webkitRelativePath||f.name;
+async function load(list){
+  const mine=++run;
+  const files=[...list].filter(f=>{
+    const parts=path(f).split('/');
+    return types[f.name.split('.').pop().toLowerCase()]&&!parts.slice(1,-1).includes('repaired');
+  }).sort((a,b)=>order.compare(path(a),path(b)));
+  if(!files.length){$('msg').hidden=false;$('msg').textContent='No images found there. Try another folder.';return}
+  urls.forEach(URL.revokeObjectURL);urls=[];
+  $('strip').replaceChildren();$('msg').hidden=true;
+  for(const f of files){
+    let blob=f;
+    try{
+      const head=new Uint8Array(await f.slice(0,8).arrayBuffer()).map(b=>b^255);
+      const hex=[...head].map(b=>b.toString(16).padStart(2,'0')).join('');
+      if(/^(ffd8ff|89504e470d0a1a0a|47494638|52494646)/.test(hex))
+        blob=new Blob([head,f.slice(8)],{type:types[f.name.split('.').pop().toLowerCase()]});
+    }catch(e){}
+    if(mine!==run)return;
+    const img=new Image();
+    img.loading='lazy';img.alt=path(f);
+    img.src=URL.createObjectURL(blob);urls.push(img.src);
+    $('strip').append(img);
+    $('count').textContent=urls.length+' of '+files.length+' images';
+  }
+  scrollTo(0,0);
+}
+$('bf').onclick=()=>$('folder').click();
+$('bi').onclick=()=>$('files').click();
+for(const id of ['folder','files'])$(id).onchange=e=>{load(e.target.files);};
+$('w').oninput=e=>$('strip').style.width='min(100%,'+e.target.value+'px)';
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
