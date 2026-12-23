@@ -31,7 +31,31 @@ button{font:inherit;color:inherit;background:none;border:1px solid var(--line);b
 <main id="strip"></main>
 <script>
 const $=id=>document.getElementById(id);
-let urls=[],run=0;
+let urls=[],run=0,key=null,timer=0;
+const top0=()=>document.querySelector('header').getBoundingClientRect().bottom;
+function save(){
+  if(!key)return;
+  const imgs=[...$('strip').children],y=top0();
+  const i=imgs.findIndex(m=>m.getBoundingClientRect().bottom>y+1);
+  if(i<0)return;
+  const b=imgs[i].getBoundingClientRect();
+  try{localStorage.setItem(key,JSON.stringify({i,f:Math.max(0,(y-b.top)/b.height)}))}catch(e){}
+  $('count').textContent='Image '+(i+1)+' of '+imgs.length;
+}
+async function restore(mine,id){
+  let p=null;
+  try{p=JSON.parse(localStorage.getItem(id))}catch(e){}
+  const imgs=[...$('strip').children];
+  if(!p||!imgs[p.i]){scrollTo(0,0);return}
+  const need=imgs.slice(0,p.i+1);
+  need.forEach(m=>m.loading='eager');
+  await Promise.all(need.map(m=>m.decode().catch(()=>{})));
+  if(mine!==run)return;
+  const b=imgs[p.i].getBoundingClientRect();
+  scrollBy(0,b.top+p.f*b.height-top0());
+}
+addEventListener('scroll',()=>{clearTimeout(timer);timer=setTimeout(save,200)},{passive:true});
+addEventListener('pagehide',save);
 const types={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp'};
 const order=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 const path=f=>f.webkitRelativePath||f.name;
@@ -42,6 +66,7 @@ async function load(list){
     return types[f.name.split('.').pop().toLowerCase()]&&!parts.slice(1,-1).includes('repaired');
   }).sort((a,b)=>order.compare(path(a),path(b)));
   if(!files.length){$('msg').hidden=false;$('msg').textContent='No images found there. Try another folder.';return}
+  save();key=null;
   urls.forEach(URL.revokeObjectURL);urls=[];
   $('strip').replaceChildren();$('msg').hidden=true;
   for(const f of files){
@@ -59,7 +84,10 @@ async function load(list){
     $('strip').append(img);
     $('count').textContent=urls.length+' of '+files.length+' images';
   }
-  scrollTo(0,0);
+  const id='strip:'+files.length+':'+path(files[0])+':'+files[0].size+':'+path(files[files.length-1]);
+  await restore(mine,id);
+  if(mine!==run)return;
+  key=id;save();
 }
 $('bf').onclick=()=>$('folder').click();
 $('bi').onclick=()=>$('files').click();
